@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplicativo de Lista de Tarefas</title>
+    
+    <!-- Tailwind CSS para estilização -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Ícones (Heroicons) -->
+    <script src="https://unpkg.com/heroicons@2.1.1/24/outline/index.js"></script>
+
+    <style>
+        /* Estilo customizado para a fonte Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estilo para a barra de rolagem */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* Efeito de linha nos itens concluídos */
+        .completed span {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-200">
+
+    <div class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-lg p-6 sm:p-8">
+            
+            <!-- Cabeçalho -->
+            <header class="mb-6 text-center">
+                <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white">Minha Lista de Tarefas</h1>
+                <p class="text-slate-500 dark:text-slate-400 mt-2">Organize seu dia e aumente sua produtividade.</p>
+            </header>
+
+            <!-- Formulário para adicionar nova tarefa -->
+            <form id="task-form" class="flex flex-col sm:flex-row gap-3 mb-6">
+                <input 
+                    type="text" 
+                    id="task-input" 
+                    placeholder="Adicionar uma nova tarefa..."
+                    class="flex-grow w-full px-4 py-3 bg-slate-100 dark:bg-slate-700 border-2 border-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
+                    aria-label="Nova tarefa"
+                >
+                <button 
+                    type="submit"
+                    class="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-lg shadow-md hover:shadow-lg transition-all duration-300 ease-in-out flex items-center justify-center gap-2"
+                    aria-label="Adicionar tarefa"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span>Adicionar</span>
+                </button>
+            </form>
+
+            <!-- Lista de Tarefas -->
+            <div class="space-y-3 max-h-[50vh] overflow-y-auto pr-2">
+                <ul id="task-list" class="divide-y divide-slate-200 dark:divide-slate-700">
+                    <!-- Tarefas serão inseridas aqui via JavaScript -->
+                </ul>
+                <p id="empty-state" class="text-center text-slate-500 dark:text-slate-400 py-8 hidden">
+                    Você ainda não tem tarefas. Adicione uma acima!
+                </p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Selecionando os elementos do DOM
+        const taskForm = document.getElementById('task-form');
+        const taskInput = document.getElementById('task-input');
+        const taskList = document.getElementById('task-list');
+        const emptyState = document.getElementById('empty-state');
+
+        // --- FUNÇÕES ---
+
+        /**
+         * Cria e retorna um elemento de tarefa (<li>) com base no texto e estado.
+         * @param {object} task - O objeto da tarefa { text: string, completed: boolean }.
+         * @returns {HTMLLIElement} O elemento da lista de tarefas criado.
+         */
+        function createTaskElement(task) {
+            const li = document.createElement('li');
+            li.className = `task-item flex items-center justify-between p-4 transition-colors duration-300 hover:bg-slate-50 dark:hover:bg-slate-700/50 ${task.completed ? 'completed' : ''}`;
+            
+            // Container para checkbox e texto
+            const taskContent = document.createElement('div');
+            taskContent.className = 'flex items-center gap-4';
+
+            // Checkbox para marcar como concluído
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = task.completed;
+            checkbox.className = 'h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer';
+            checkbox.addEventListener('change', () => {
+                li.classList.toggle('completed');
+                updateTaskStatus(task.text, checkbox.checked);
+            });
+
+            // Span para o texto da tarefa
+            const taskText = document.createElement('span');
+            taskText.textContent = task.text;
+            taskText.className = 'text-slate-700 dark:text-slate-300';
+            
+            taskContent.appendChild(checkbox);
+            taskContent.appendChild(taskText);
+
+            // Botão para deletar a tarefa
+            const deleteButton = document.createElement('button');
+            deleteButton.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6 text-slate-400 hover:text-red-500 transition-colors">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.134-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.067-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+            `;
+            deleteButton.className = 'p-1';
+            deleteButton.setAttribute('aria-label', `Deletar tarefa: ${task.text}`);
+            deleteButton.addEventListener('click', () => {
+                li.classList.add('animate-pulse', 'opacity-0'); // Animação de saída
+                setTimeout(() => {
+                    li.remove();
+                    removeTask(task.text);
+                    checkEmptyState();
+                }, 300);
+            });
+
+            li.appendChild(taskContent);
+            li.appendChild(deleteButton);
+
+            return li;
+        }
+
+        /**
+         * Adiciona uma nova tarefa à lista e ao localStorage.
+         * @param {string} text - O texto da nova tarefa.
+         */
+        function addTask(text) {
+            if (!text) return; // Não adiciona tarefas vazias
+
+            const tasks = getTasks();
+            // Verifica se a tarefa já existe para evitar duplicatas
+            if (tasks.some(task => task.text === text)) {
+                // Poderia mostrar uma mensagem de erro aqui
+                alert('Essa tarefa já existe!');
+                return;
+            }
+
+            const newTask = { text: text, completed: false };
+            tasks.push(newTask);
+            saveTasks(tasks);
+
+            const taskElement = createTaskElement(newTask);
+            taskList.appendChild(taskElement);
+            taskInput.value = ''; // Limpa o input
+            taskInput.focus(); // Foca no input para a próxima tarefa
+            checkEmptyState();
+        }
+
+        /**
+         * Atualiza o estado (concluído/não concluído) de uma tarefa.
+         * @param {string} text - O texto da tarefa a ser atualizada.
+         * @param {boolean} completed - O novo estado de conclusão.
+         */
+        function updateTaskStatus(text, completed) {
+            const tasks = getTasks();
+            const taskToUpdate = tasks.find(task => task.text === text);
+            if (taskToUpdate) {
+                taskToUpdate.completed = completed;
+                saveTasks(tasks);
+            }
+        }
+
+        /**
+         * Remove uma tarefa da lista e do localStorage.
+         * @param {string} text - O texto da tarefa a ser removida.
+         */
+        function removeTask(text) {
+            let tasks = getTasks();
+            tasks = tasks.filter(task => task.text !== text);
+            saveTasks(tasks);
+        }
+
+        /**
+         * Verifica se a lista de tarefas está vazia e mostra/oculta a mensagem de estado vazio.
+         */
+        function checkEmptyState() {
+            if (taskList.children.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+        }
+
+        // --- LOCAL STORAGE ---
+
+        /**
+         * Obtém as tarefas do localStorage.
+         * @returns {Array<object>} Um array de objetos de tarefa.
+         */
+        function getTasks() {
+            const tasks = localStorage.getItem('tasks');
+            return tasks ? JSON.parse(tasks) : [];
+        }
+
+        /**
+         * Salva o array de tarefas no localStorage.
+         * @param {Array<object>} tasks - O array de tarefas a ser salvo.
+         */
+        function saveTasks(tasks) {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        }
+
+        /**
+         * Carrega as tarefas do localStorage e as renderiza na página.
+         */
+        function loadTasks() {
+            const tasks = getTasks();
+            tasks.forEach(task => {
+                const taskElement = createTaskElement(task);
+                taskList.appendChild(taskElement);
+            });
+            checkEmptyState();
+        }
+
+        // --- EVENT LISTENERS ---
+
+        // Listener para o envio do formulário
+        taskForm.addEventListener('submit', (e) => {
+            e.preventDefault(); // Impede o recarregamento da página
+            const taskText = taskInput.value.trim(); // Remove espaços em branco
+            addTask(taskText);
+        });
+
+        // Listener para carregar as tarefas quando o DOM estiver pronto
+        document.addEventListener('DOMContentLoaded', loadTasks);
+    </script>
+</body>
+</html>
